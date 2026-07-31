@@ -328,7 +328,7 @@ function Hero() {
     <section
       id="hero"
       ref={ref}
-      className="relative flex min-h-[100svh] items-center overflow-hidden bg-transparent pt-24"
+      className="relative flex min-h-[100svh] items-center bg-transparent pt-24"
     >
       {/* Signature light rays */}
       <motion.div
@@ -529,7 +529,7 @@ function BookSection() {
   return (
     <section
       id="book"
-      className="relative overflow-hidden bg-transparent py-28 lg:py-36"
+      className="relative bg-transparent py-28 lg:py-36"
     >
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(201,161,90,0.08),transparent_50%)]" />
       <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-6 lg:grid-cols-2 lg:gap-10 lg:px-10">
@@ -2059,11 +2059,12 @@ export default function Home() {
         )}
       </AnimatePresence>
 
+      {/* Scroll video background */}
+      <ScrollVideoBg />
+
       <div
         className={`${display.variable} ${body.variable} relative min-h-screen font-[family-name:var(--font-body)] antialiased`}
       >
-      {/* Scroll video background */}
-      <ScrollVideoBg />
 
       {/* Global persistent ember particles */}
       <Embers count={35} />
