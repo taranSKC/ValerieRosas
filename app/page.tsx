@@ -319,10 +319,10 @@ function Hero() {
     offset: ["start start", "end start"],
   });
   const rayRotate = useTransform(scrollYProgress, [0, 1], [0, 22]);
-  const rayOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
+  const rayOpacity = useTransform(scrollYProgress, [0, 1], [1, 0]);
   const portraitY = useTransform(scrollYProgress, [0, 1], [0, 90]);
   const textY = useTransform(scrollYProgress, [0, 1], [0, 160]);
-  const contentOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  const contentOpacity = useTransform(scrollYProgress, [0, 1], [1, 0]);
 
   return (
     <section
@@ -498,7 +498,7 @@ function BookCover() {
 
   return (
     <div
-      className="relative mx-auto"
+      className="relative mx-auto flex justify-center"
       style={{ perspective: 1400 }}
       onMouseMove={onMove}
       onMouseLeave={onLeave}
@@ -508,7 +508,7 @@ function BookCover() {
       <motion.div
         ref={cardRef}
         style={{ rotateX: srx, rotateY: sry, transformStyle: "preserve-3d" }}
-        className="relative h-[540px] w-[370px] sm:h-[640px] sm:w-[440px]"
+        className="relative mx-auto h-[480px] w-[330px] sm:h-[640px] sm:w-[440px]"
       >
         {/* realistic 3d book cover image */}
         <div className="relative h-full w-full drop-shadow-[0_45px_70px_rgba(0,0,0,0.9)]" style={{ transform: "translateZ(30px)" }}>
