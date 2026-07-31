@@ -700,7 +700,14 @@ function StorySection() {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0A0806] via-transparent to-transparent opacity-45" />
           </div>
-          <div className="absolute -bottom-6 -left-6 h-24 w-24 rounded-full border border-[#C9A15A]/30 bg-[#0A0806]" />
+          <div className="absolute -bottom-6 -left-6 h-24 w-24 rounded-full border border-[#C9A15A]/30 bg-[#0A0806] overflow-hidden">
+            <Image
+              src="/badge-image.png"
+              alt="Valerie Rosas Seal of Grace"
+              fill
+              className="object-cover"
+            />
+          </div>
         </motion.div>
       </div>
 
