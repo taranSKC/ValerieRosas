@@ -1,65 +1,1244 @@
-import Image from "next/image";
 
-export default function Home() {
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { Fraunces, Inter } from "next/font/google";
+import {
+  motion,
+  useScroll,
+  useTransform,
+  useMotionValue,
+  useSpring,
+  useInView,
+  AnimatePresence,
+  type Variants,
+} from "framer-motion";
+import {
+  Menu,
+  X,
+  ArrowRight,
+  Play,
+  BookOpen,
+  Sparkles,
+  Users,
+  HeartHandshake,
+  Mic,
+  CalendarDays,
+  MailPlus,
+  Phone,
+  MapPin,
+  Quote,
+  ChevronDown,
+} from "lucide-react";
+import { Instagram, Youtube } from "@/components/ContactSection";
+import ScrollVideoBg from "@/components/ScrollVideoBg";
+
+const display = Fraunces({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-display",
+});
+
+const body = Inter({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-body",
+});
+
+/* ------------------------------------------------------------------ */
+/*  Shared helpers                                                     */
+/* ------------------------------------------------------------------ */
+
+const NAV_SECTIONS = [
+  { id: "hero", label: "Home" },
+  { id: "book", label: "Book" },
+  { id: "story", label: "Story" },
+  { id: "speaking", label: "Speaking" },
+  { id: "connect", label: "Connect" },
+];
+
+const fadeUp: Variants = {
+  hidden: { opacity: 0, y: 36 },
+  show: (i: number = 0) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.9, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] },
+  }),
+};
+
+function useActiveSection() {
+  const [active, setActive] = useState("hero");
+  useEffect(() => {
+    const els = NAV_SECTIONS.map((s) => document.getElementById(s.id)).filter(
+      Boolean
+    ) as HTMLElement[];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActive(entry.target.id);
+        });
+      },
+      { rootMargin: "-45% 0px -45% 0px", threshold: 0 }
+    );
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+  return active;
+}
+
+/** Drifting gold embers — the page's ambient signature texture. */
+function Embers({ count = 26 }: { count?: number }) {
+  const particles = useMemo(
+    () =>
+      Array.from({ length: count }).map((_, i) => ({
+        id: i,
+        left: Math.random() * 100,
+        size: 2 + Math.random() * 4,
+        duration: 14 + Math.random() * 14,
+        delay: -Math.random() * 20,
+        drift: (Math.random() - 0.5) * 80,
+        opacity: 0.25 + Math.random() * 0.5,
+      })),
+    [count]
+  );
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="pointer-events-none fixed inset-0 overflow-hidden z-15">
+      {particles.map((p) => (
+        <span
+          key={p.id}
+          className="ember"
+          style={
+            {
+              left: `${p.left}%`,
+              width: p.size,
+              height: p.size,
+              animationDuration: `${p.duration}s`,
+              animationDelay: `${p.delay}s`,
+              opacity: p.opacity,
+              "--drift": `${p.drift}px`,
+            } as React.CSSProperties
+          }
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+      ))}
+    </div>
+  );
+}
+
+/** Count-up number, triggers once when scrolled into view. */
+function Counter({
+  to,
+  suffix = "",
+  duration = 1.6,
+}: {
+  to: number;
+  suffix?: string;
+  duration?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: "-10% 0px" });
+  const [val, setVal] = useState(0);
+
+  useEffect(() => {
+    if (!inView) return;
+    let start: number | null = null;
+    let raf = 0;
+    const step = (t: number) => {
+      if (start === null) start = t;
+      const progress = Math.min((t - start) / (duration * 1000), 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setVal(Math.round(eased * to));
+      if (progress < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, to, duration]);
+
+  return (
+    <span ref={ref}>
+      {val}
+      {suffix}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Nav                                                                 */
+/* ------------------------------------------------------------------ */
+
+function NavBar() {
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+  const active = useActiveSection();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <>
+      <header
+        className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled
+          ? "bg-[#0A0806]/85 backdrop-blur-md border-b border-[#C9A15A]/15 py-3"
+          : "bg-transparent py-6"
+          }`}
+      >
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 lg:px-10">
+          <a href="#hero" className="flex items-center gap-3 group">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C9A15A]/50 text-[#E9CC8C] font-display italic text-sm transition-colors group-hover:border-[#C9A15A]">
+              VR
+            </span>
+            <span className="hidden sm:flex flex-col leading-none">
+              <span className="font-display text-[15px] tracking-[0.15em] text-[#F6F1E7]">
+                VALERIE
+              </span>
+              <span className="font-display text-[15px] tracking-[0.15em] text-[#C9A15A]">
+                ROSAS
+              </span>
+            </span>
+          </a>
+
+          <nav className="hidden lg:flex items-center gap-10">
+            {NAV_SECTIONS.slice(1).map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                className={`relative font-body text-[13px] uppercase tracking-[0.14em] transition-colors ${active === s.id
+                  ? "text-[#E9CC8C]"
+                  : "text-[#CFC6B5] hover:text-[#E9CC8C]"
+                  }`}
+              >
+                {s.label}
+                {active === s.id && (
+                  <motion.span
+                    layoutId="nav-underline"
+                    className="absolute -bottom-1.5 left-0 right-0 h-px bg-[#C9A15A]"
+                  />
+                )}
+              </a>
+            ))}
+          </nav>
+
+          <a
+            href="#connect"
+            className="hidden lg:inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#C9A15A] to-[#E9CC8C] px-6 py-2.5 font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-[#150F09] shadow-[0_0_25px_-6px_rgba(201,161,90,0.7)] transition-transform hover:scale-105"
+          >
+            Book Valerie
+          </a>
+
+          <button
+            aria-label="Toggle menu"
+            onClick={() => setOpen((o) => !o)}
+            className="lg:hidden text-[#F6F1E7]"
+          >
+            {open ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
+      </header>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="fixed inset-x-0 top-[64px] z-40 overflow-hidden bg-[#0A0806]/97 backdrop-blur-md lg:hidden"
+          >
+            <div className="flex flex-col gap-1 px-6 py-6">
+              {NAV_SECTIONS.slice(1).map((s) => (
+                <a
+                  key={s.id}
+                  href={`#${s.id}`}
+                  onClick={() => setOpen(false)}
+                  className="py-3 font-body text-sm uppercase tracking-[0.14em] text-[#E7DFCC] border-b border-white/5"
+                >
+                  {s.label}
+                </a>
+              ))}
+              <a
+                href="#connect"
+                onClick={() => setOpen(false)}
+                className="mt-4 rounded-full bg-gradient-to-r from-[#C9A15A] to-[#E9CC8C] px-6 py-3 text-center font-body text-xs font-semibold uppercase tracking-[0.14em] text-[#150F09]"
+              >
+                Book Valerie
+              </a>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Section rail — right side scroll indicator */}
+      <div className="fixed right-6 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-center gap-4 lg:flex">
+        {NAV_SECTIONS.map((s) => (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            aria-label={s.label}
+            className="group relative flex h-3 w-3 items-center justify-center"
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full transition-all duration-300 ${active === s.id
+                ? "scale-150 bg-[#E9CC8C]"
+                : "bg-[#C9A15A]/30 group-hover:bg-[#C9A15A]/70"
+                }`}
+            />
+            <span className="pointer-events-none absolute right-5 whitespace-nowrap rounded bg-[#17110B] px-2 py-1 font-body text-[10px] uppercase tracking-wider text-[#E9CC8C] opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+              {s.label}
+            </span>
+          </a>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Hero                                                                */
+/* ------------------------------------------------------------------ */
+
+function Hero() {
+  const ref = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start start", "end start"],
+  });
+  const rayRotate = useTransform(scrollYProgress, [0, 1], [0, 22]);
+  const rayOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
+  const portraitY = useTransform(scrollYProgress, [0, 1], [0, 90]);
+  const textY = useTransform(scrollYProgress, [0, 1], [0, 160]);
+  const contentOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+
+  return (
+    <section
+      id="hero"
+      ref={ref}
+      className="relative flex min-h-[100svh] items-center overflow-hidden bg-transparent pt-24"
+    >
+      {/* Signature light rays */}
+      <motion.div
+        style={{ rotate: rayRotate, opacity: rayOpacity }}
+        className="pointer-events-none absolute -right-1/4 -top-1/3 h-[140%] w-[80%] origin-top-right"
+      >
+        <div className="ray-beam h-full w-full" />
+      </motion.div>
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_75%_20%,rgba(201,161,90,0.14),transparent_55%)]" />
+
+      <motion.div
+        style={{ opacity: contentOpacity }}
+        className="relative mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-16 px-6 lg:grid-cols-[0.85fr_1fr] lg:gap-8 lg:px-10"
+      >
+        {/* Portrait */}
+        <motion.div
+          style={{ y: portraitY }}
+          initial={{ opacity: 0, x: -40 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mx-auto aspect-[4/5] w-full max-w-md"
+        >
+          <div className="absolute -inset-4 rounded-[2rem] border border-[#C9A15A]/25" />
+          <div className="relative h-full w-full overflow-hidden rounded-[1.75rem] bg-[radial-gradient(circle_at_50%_20%,#3a2c1c,transparent_60%),linear-gradient(160deg,#241a10,#0a0806_75%)] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.8)]">
+            <Image
+              src="/book-front.webp"
+              alt="From Hustler to Holy Book Cover"
+              fill
+              className="object-cover object-center"
+              priority
+            />
+            <div className="absolute inset-0 opacity-40 mix-blend-overlay [background-image:radial-gradient(circle,rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:3px_3px]" />
+            <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-gradient-to-t from-[#0A0806] via-[#0A0806]/40 to-transparent" />
+          </div>
+          <motion.blockquote
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6, duration: 0.9 }}
+            className="absolute -bottom-8 left-4 right-4 rounded-2xl border border-[#C9A15A]/25 bg-[#0A0806]/80 p-5 backdrop-blur-md"
+          >
+            <Quote className="mb-2 h-4 w-4 text-[#C9A15A]" />
+            <p className="font-display italic text-[15px] leading-snug text-[#F1E6C9]">
+              "I traded survival for surrender, and God traded my ashes for
+              His glory."
+            </p>
+            <p className="mt-2 font-display italic text-sm text-[#C9A15A]">
+              — Valerie Rosas
+            </p>
+          </motion.blockquote>
+        </motion.div>
+
+        {/* Copy */}
+        <motion.div style={{ y: textY }} className="relative pb-10 lg:pb-0">
+          <motion.p
+            variants={fadeUp}
+            initial="hidden"
+            animate="show"
+            className="mb-5 font-body text-[12px] font-medium uppercase tracking-[0.35em] text-[#C9A15A]"
+          >
+            Speaker · Author · Woman of Faith
+          </motion.p>
+          <h1 className="font-display text-[13vw] leading-[0.95] text-[#F6F1E7] sm:text-6xl lg:text-7xl">
+            <motion.span
+              custom={1}
+              variants={fadeUp}
+              initial="hidden"
+              animate="show"
+              className="block font-light"
+            >
+              From Hustler
+            </motion.span>
+            <motion.span
+              custom={2}
+              variants={fadeUp}
+              initial="hidden"
+              animate="show"
+              className="block bg-gradient-to-r from-[#E9CC8C] via-[#C9A15A] to-[#8A6A34] bg-clip-text font-medium italic text-transparent pb-3"
+            >
+              to Holy
+            </motion.span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
+          <motion.p
+            custom={3}
+            variants={fadeUp}
+            initial="hidden"
+            animate="show"
+            className="mt-6 max-w-md font-body text-[15px] leading-relaxed text-[#CFC6B5]"
+          >
+            A true story of redemption, recovery, and the relentless love of
+            God — from the streets Valerie survived to the purpose she now
+            walks in.
+          </motion.p>
+          <motion.div
+            custom={4}
+            variants={fadeUp}
+            initial="hidden"
+            animate="show"
+            className="mt-9 flex flex-wrap items-center gap-5"
+          >
             <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              href="#book"
+              className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#C9A15A] to-[#E9CC8C] px-7 py-3.5 font-body text-[13px] font-semibold uppercase tracking-[0.12em] text-[#150F09] shadow-[0_0_30px_-8px_rgba(201,161,90,0.8)] transition-transform hover:scale-105"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
+              Get the Book
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </a>
+            <button className="group inline-flex items-center gap-3 font-body text-[13px] uppercase tracking-[0.12em] text-[#F1E6C9]">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#C9A15A]/40 transition-colors group-hover:border-[#C9A15A]">
+                <Play className="ml-0.5 h-3.5 w-3.5 fill-[#E9CC8C] text-[#E9CC8C]" />
+              </span>
+              Watch Valerie's Story
+            </button>
+          </motion.div>
+        </motion.div>
+      </motion.div>
+
+      <motion.div
+        animate={{ y: [0, 8, 0] }}
+        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute bottom-8 left-1/2 -translate-x-1/2 text-[#C9A15A]/60"
+      >
+        <ChevronDown className="h-5 w-5" />
+      </motion.div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Book                                                                */
+/* ------------------------------------------------------------------ */
+
+const BOOK_FEATURES = [
+  { icon: BookOpen, label: "Hardcover & eBook available" },
+  { icon: Sparkles, label: "Inspired by a true story" },
+  { icon: HeartHandshake, label: "Perfect for faith journeys" },
+  { icon: Users, label: "A life-changing message" },
+];
+
+const BOOK_POINTS = [
+  "A true story of transformation",
+  "Faith in the fire",
+  "Healing after brokenness",
+  "Purpose beyond the pain",
+];
+
+function BookCover() {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const rx = useMotionValue(0);
+  const ry = useMotionValue(0);
+  const srx = useSpring(rx, { stiffness: 120, damping: 14 });
+  const sry = useSpring(ry, { stiffness: 120, damping: 14 });
+
+  const onMove = (e: React.MouseEvent) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    ry.set(px * 30);
+    rx.set(-py * 25);
+  };
+
+  const onLeave = () => {
+    rx.set(0);
+    ry.set(0);
+  };
+
+  return (
+    <div
+      className="relative mx-auto"
+      style={{ perspective: 1400 }}
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+    >
+      {/* pedestal glow */}
+      <div className="absolute left-1/2 top-[92%] h-12 w-64 -translate-x-1/2 rounded-[50%] bg-[#C9A15A]/20 blur-3xl" />
+      <motion.div
+        ref={cardRef}
+        style={{ rotateX: srx, rotateY: sry, transformStyle: "preserve-3d" }}
+        className="relative h-[540px] w-[370px] sm:h-[640px] sm:w-[440px]"
+      >
+        {/* realistic 3d book cover image */}
+        <div className="relative h-full w-full drop-shadow-[0_45px_70px_rgba(0,0,0,0.9)]" style={{ transform: "translateZ(30px)" }}>
+          <Image
+            src="/book-realistic-bg-3d.png"
+            alt="From Hustler to Holy Book"
+            fill
+            className="object-contain"
+            priority
+          />
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function BookSection() {
+  return (
+    <section
+      id="book"
+      className="relative overflow-hidden bg-transparent py-28 lg:py-36"
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(201,161,90,0.08),transparent_50%)]" />
+      <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-6 lg:grid-cols-2 lg:gap-10 lg:px-10">
+        <motion.div
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, margin: "-15%" }}
+        >
+          <motion.p
+            variants={fadeUp}
+            className="mb-4 font-body text-[12px] font-medium uppercase tracking-[0.35em] text-[#C9A15A]"
+          >
+            The Book
+          </motion.p>
+          <motion.h2
+            custom={1}
+            variants={fadeUp}
+            className="font-display text-4xl leading-[1.05] text-[#F6F1E7] sm:text-5xl"
+          >
+            From Hustler
+            <br />
+            <span className="italic text-[#E9CC8C]">to Holy</span>
+          </motion.h2>
+          <motion.p
+            custom={2}
+            variants={fadeUp}
+            className="mt-6 max-w-md font-body text-[15px] leading-relaxed text-[#CFC6B5]"
+          >
+            From the streets to the sanctuary — this is my raw, unfiltered
+            testimony of pain, purpose, and the power of God's grace.
+          </motion.p>
+
+          <motion.ul custom={3} variants={fadeUp} className="mt-8 space-y-3">
+            {BOOK_POINTS.map((point) => (
+              <li
+                key={point}
+                className="flex items-center gap-3 font-body text-sm text-[#E7DFCC]"
+              >
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#C9A15A]/50 text-[10px] text-[#C9A15A]">
+                  ✓
+                </span>
+                {point}
+              </li>
+            ))}
+          </motion.ul>
+
+          <motion.a
+            custom={4}
+            variants={fadeUp}
+            href="#connect"
+            className="mt-10 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#C9A15A] to-[#E9CC8C] px-7 py-3.5 font-body text-[13px] font-semibold uppercase tracking-[0.12em] text-[#150F09] shadow-[0_0_30px_-8px_rgba(201,161,90,0.8)] transition-transform hover:scale-105"
+          >
+            Order Your Copy
+            <ArrowRight className="h-4 w-4" />
+          </motion.a>
+
+          <motion.div
+            custom={5}
+            variants={fadeUp}
+            className="mt-14 grid grid-cols-2 gap-x-6 gap-y-8 border-t border-white/10 pt-10 sm:max-w-sm"
+          >
+            {BOOK_FEATURES.map(({ icon: Icon, label }) => (
+              <div key={label} className="flex items-start gap-3">
+                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#C9A15A]" />
+                <span className="font-body text-[12px] leading-snug text-[#B8AF9C]">
+                  {label}
+                </span>
+              </div>
+            ))}
+          </motion.div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.92 }}
+          whileInView={{ opacity: 1, scale: 1 }}
+          viewport={{ once: true, margin: "-15%" }}
+          transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <BookCover />
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Story + Stats                                                       */
+/* ------------------------------------------------------------------ */
+
+const STATS = [
+  { to: 20, suffix: "+", label: "Years of Transformation" },
+  { to: 1000, suffix: "+", label: "Lives Impacted" },
+  { to: 500, suffix: "+", label: "Events & Teachings" },
+  { to: 1, suffix: "", label: "Mission: God's Glory" },
+];
+
+function StorySection() {
+  const ref = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+  const imgY = useTransform(scrollYProgress, [0, 1], [-40, 40]);
+
+  return (
+    <section
+      id="story"
+      ref={ref}
+      className="relative overflow-hidden bg-transparent py-28 lg:py-36"
+    >
+      <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-6 lg:grid-cols-[1fr_0.9fr] lg:gap-14 lg:px-10">
+        <motion.div
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, margin: "-15%" }}
+        >
+          <motion.p
+            variants={fadeUp}
+            className="mb-4 font-body text-[12px] font-medium uppercase tracking-[0.35em] text-[#C9A15A]"
+          >
+            My Story
+          </motion.p>
+          <motion.h2
+            custom={1}
+            variants={fadeUp}
+            className="font-display text-4xl leading-[1.1] text-[#F6F1E7] sm:text-5xl"
+          >
+            Grace Found Me
+            <br />
+            <span className="italic text-[#E9CC8C]">Where I Wasn't.</span>
+          </motion.h2>
+          <motion.div
+            custom={2}
+            variants={fadeUp}
+            className="my-7 h-px w-16 bg-[#C9A15A]/50"
+          />
+          <motion.p
+            custom={3}
+            variants={fadeUp}
+            className="max-w-md font-body text-[15px] leading-relaxed text-[#CFC6B5]"
+          >
+            I lived a life of hustle, brokenness, addiction, and
+            hopelessness. But Jesus met me in my lowest place and rewrote my
+            story. Now, I help others find freedom, healing, and their
+            God-given purpose.
+          </motion.p>
+          <motion.p
+            custom={4}
+            variants={fadeUp}
+            className="mt-5 font-display italic text-lg text-[#C9A15A]"
+          >
+            — Valerie Rosas
+          </motion.p>
+          <motion.a
+            custom={5}
+            variants={fadeUp}
+            href="#speaking"
+            className="mt-9 inline-flex items-center gap-2 rounded-full border border-[#C9A15A]/50 px-7 py-3.5 font-body text-[13px] font-semibold uppercase tracking-[0.12em] text-[#F1E6C9] transition-colors hover:border-[#C9A15A] hover:bg-[#C9A15A]/10"
+          >
+            Read More
+            <ArrowRight className="h-4 w-4" />
+          </motion.a>
+        </motion.div>
+
+        <motion.div
+          style={{ y: imgY }}
+          initial={{ opacity: 0, x: 30 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true, margin: "-15%" }}
+          transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mx-auto aspect-[4/5] w-full max-w-md"
+        >
+          <div className="h-full w-full overflow-hidden rounded-[1.75rem] border border-[#C9A15A]/20 shadow-[0_40px_80px_-24px_rgba(0,0,0,0.85)] relative">
+            <Image
+              src="/author-writign-book-pose.png"
+              alt="Valerie Rosas writing her book"
+              fill
+              className="object-cover object-center"
+              priority
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0A0806] via-transparent to-transparent opacity-45" />
+          </div>
+          <div className="absolute -bottom-6 -left-6 h-24 w-24 rounded-full border border-[#C9A15A]/30 bg-[#0A0806]" />
+        </motion.div>
+      </div>
+
+      <motion.div
+        initial="hidden"
+        whileInView="show"
+        viewport={{ once: true, margin: "-10%" }}
+        className="mx-auto mt-24 grid max-w-5xl grid-cols-2 gap-y-10 border-t border-white/10 px-6 pt-14 sm:grid-cols-4 lg:px-10"
+      >
+        {STATS.map((s, i) => (
+          <motion.div
+            key={s.label}
+            custom={i}
+            variants={fadeUp}
+            className="text-center"
+          >
+            <div className="font-display text-4xl text-[#E9CC8C] sm:text-5xl">
+              <Counter to={s.to} suffix={s.suffix} />
+            </div>
+            <p className="mt-2 font-body text-[11px] uppercase tracking-[0.16em] text-[#B8AF9C]">
+              {s.label}
+            </p>
+          </motion.div>
+        ))}
+      </motion.div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Speaking / Events                                                   */
+/* ------------------------------------------------------------------ */
+
+const SPEAKING_CARDS = [
+  {
+    icon: Mic,
+    title: "Keynote Speaking",
+    copy: "Powerful messages that ignite hearts, heal wounds, and inspire lasting change.",
+    cta: "Learn More",
+  },
+  {
+    icon: CalendarDays,
+    title: "Events",
+    copy: "Join upcoming conferences, retreats, and live gatherings near you.",
+    cta: "View Events",
+  },
+  {
+    icon: MailPlus,
+    title: "Book Valerie",
+    copy: "Invite Valerie to speak at your next event or ministry gathering.",
+    cta: "Book Now",
+  },
+];
+
+function SpeakingSection() {
+  return (
+    <section
+      id="speaking"
+      className="relative overflow-hidden bg-transparent py-28 lg:py-36"
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_100%,rgba(201,161,90,0.08),transparent_50%)]" />
+      <div className="relative mx-auto max-w-7xl px-6 text-center lg:px-10">
+        <motion.p
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true }}
+          variants={fadeUp}
+          className="mb-4 font-body text-[12px] font-medium uppercase tracking-[0.35em] text-[#C9A15A]"
+        >
+          Speaking &amp; Events
+        </motion.p>
+        <motion.h2
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true }}
+          custom={1}
+          variants={fadeUp}
+          className="mx-auto max-w-2xl font-display text-4xl leading-tight text-[#F6F1E7] sm:text-5xl"
+        >
+          Let's Inspire{" "}
+          <span className="italic text-[#E9CC8C]">Transformation</span>
+        </motion.h2>
+
+        <div className="mt-16 grid grid-cols-1 gap-6 text-left sm:grid-cols-2 lg:grid-cols-3">
+          {SPEAKING_CARDS.map(({ icon: Icon, title, copy, cta }, i) => (
+            <motion.div
+              key={title}
+              initial={{ opacity: 0, y: 40 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-10%" }}
+              transition={{ duration: 0.8, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={{ y: -8 }}
+              className="group relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-[#1a130c] to-[#0e0a06] p-8 transition-colors hover:border-[#C9A15A]/40"
+            >
+              <div className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 bg-[radial-gradient(circle_at_50%_0%,rgba(201,161,90,0.12),transparent_60%)]" />
+              <div className="relative">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C9A15A]/40 text-[#E9CC8C] transition-colors group-hover:bg-[#C9A15A]/10">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <h3 className="mt-6 font-display text-2xl text-[#F6F1E7]">
+                  {title}
+                </h3>
+                <p className="mt-3 font-body text-[13.5px] leading-relaxed text-[#B8AF9C]">
+                  {copy}
+                </p>
+                <a
+                  href="#connect"
+                  className="mt-6 inline-flex items-center gap-2 font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-[#C9A15A]"
+                >
+                  {cta}
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                </a>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Connect / Contact                                                   */
+/* ------------------------------------------------------------------ */
+
+function FieldLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <label className="mb-1.5 block font-body text-[11px] uppercase tracking-[0.14em] text-[#B8AF9C]">
+      {children}
+    </label>
+  );
+}
+
+const inputClasses =
+  "w-full rounded-lg border border-white/10 bg-[#0A0806] px-4 py-3 font-body text-sm text-[#F1E6C9] placeholder:text-[#5a5346] outline-none transition-colors focus:border-[#C9A15A]/70 focus:ring-1 focus:ring-[#C9A15A]/40";
+
+function ConnectSection() {
+  const [sent, setSent] = useState(false);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSent(true);
+  };
+
+  return (
+    <section
+      id="connect"
+      className="relative overflow-hidden bg-transparent py-28 lg:py-36"
+    >
+      <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
+        <div className="text-center">
+          <motion.p
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true }}
+            variants={fadeUp}
+            className="mb-4 font-body text-[12px] font-medium uppercase tracking-[0.35em] text-[#C9A15A]"
+          >
+            Book Valerie
+          </motion.p>
+          <motion.h2
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true }}
+            custom={1}
+            variants={fadeUp}
+            className="font-display text-4xl text-[#F6F1E7] sm:text-5xl"
+          >
+            Let's <span className="italic text-[#E9CC8C]">Connect</span>
+          </motion.h2>
+        </div>
+
+        <div className="mt-16 grid grid-cols-1 gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-10">
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, margin: "-15%" }}
+            transition={{ duration: 0.9 }}
+            className="space-y-8"
+          >
+            <p className="font-body text-[15px] leading-relaxed text-[#CFC6B5]">
+              Have an event, podcast, or opportunity in mind? I'd love to
+              hear from you.
+            </p>
+            <div className="space-y-5">
+              <div className="flex items-start gap-3">
+                <MailPlus className="mt-0.5 h-4 w-4 text-[#C9A15A]" />
+                <span className="font-body text-sm text-[#E7DFCC]">
+                  valerierosasministries@gmail.com
+                </span>
+              </div>
+              <div className="flex items-start gap-3">
+                <Phone className="mt-0.5 h-4 w-4 text-[#C9A15A]" />
+                <span className="font-body text-sm text-[#E7DFCC]">
+                  (628) 755-8707
+                </span>
+              </div>
+              <div className="flex items-start gap-3">
+                <MapPin className="mt-0.5 h-4 w-4 text-[#C9A15A]" />
+                <span className="font-body text-sm text-[#E7DFCC]">
+                  Available for Travel
+                </span>
+              </div>
+            </div>
+            <div>
+              <p className="mb-3 font-body text-[11px] uppercase tracking-[0.16em] text-[#B8AF9C]">
+                Follow Along
+              </p>
+              <div className="flex gap-3">
+                {[Instagram, Youtube].map((Icon, i) => (
+                  <a
+                    key={i}
+                    href="#"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 text-[#E9CC8C] transition-colors hover:border-[#C9A15A]"
+                  >
+                    <Icon className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+
+          <motion.form
+            onSubmit={submit}
+            initial={{ opacity: 0, x: 30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, margin: "-15%" }}
+            transition={{ duration: 0.9 }}
+            className="rounded-2xl border border-white/10 bg-[#100b07] p-6 sm:p-10"
+          >
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div>
+                <FieldLabel>Your Name</FieldLabel>
+                <input required className={inputClasses} placeholder="Jane Doe" />
+              </div>
+              <div>
+                <FieldLabel>Email Address</FieldLabel>
+                <input
+                  required
+                  type="email"
+                  className={inputClasses}
+                  placeholder="jane@email.com"
+                />
+              </div>
+              <div>
+                <FieldLabel>Organization / Event</FieldLabel>
+                <input className={inputClasses} placeholder="Grace Community Church" />
+              </div>
+              <div>
+                <FieldLabel>Event Type</FieldLabel>
+                <input className={inputClasses} placeholder="Women's Retreat" />
+              </div>
+              <div className="sm:col-span-2">
+                <FieldLabel>Tell me about your event…</FieldLabel>
+                <textarea
+                  rows={4}
+                  className={inputClasses}
+                  placeholder="Share the details, dates, and audience…"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#C9A15A] to-[#E9CC8C] px-7 py-3.5 font-body text-[13px] font-semibold uppercase tracking-[0.14em] text-[#150F09] shadow-[0_0_30px_-8px_rgba(201,161,90,0.8)] transition-transform hover:scale-[1.02] sm:w-auto"
+            >
+              {sent ? "Message Sent — Thank You" : "Send Message"}
+              {!sent && <ArrowRight className="h-4 w-4" />}
+            </button>
+          </motion.form>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Newsletter + Schedule band                                          */
+/* ------------------------------------------------------------------ */
+
+function CtaBand() {
+  const [email, setEmail] = useState("");
+  return (
+    <section className="relative bg-transparent px-6 pb-24 lg:px-10">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 lg:grid-cols-2">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-10%" }}
+          transition={{ duration: 0.8 }}
+          className="relative overflow-hidden rounded-2xl border border-[#6E1F24]/30 bg-gradient-to-br from-[#241012] to-[#12090a] p-8 sm:p-10"
+        >
+          <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#C9A15A]/10 blur-3xl" />
+          <p className="font-body text-[11px] uppercase tracking-[0.28em] text-[#C9A15A]">
+            Stay Connected
+          </p>
+          <h3 className="mt-3 font-display text-2xl leading-tight text-[#F6F1E7] sm:text-3xl">
+            Faith. Encouragement.
+            <br />
+            <span className="italic text-[#E9CC8C]">Purpose. Delivered.</span>
+          </h3>
+          <p className="mt-3 max-w-sm font-body text-[13px] text-[#CFC6B5]">
+            Subscribe to receive exclusive updates, devotionals, and event
+            announcements.
+          </p>
+          <form
+            onSubmit={(e) => e.preventDefault()}
+            className="mt-6 flex flex-col gap-3 sm:flex-row"
+          >
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              type="email"
+              placeholder="Your email address"
+              className="flex-1 rounded-full border border-white/15 bg-black/30 px-5 py-3 font-body text-sm text-[#F1E6C9] placeholder:text-[#6b6355] outline-none focus:border-[#C9A15A]/60"
+            />
+            <button className="rounded-full bg-gradient-to-r from-[#C9A15A] to-[#E9CC8C] px-6 py-3 font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-[#150F09]">
+              Subscribe
+            </button>
+          </form>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-10%" }}
+          transition={{ duration: 0.8, delay: 0.1 }}
+          className="relative flex items-center justify-between gap-6 overflow-hidden rounded-2xl border border-white/10 bg-[#100b07] p-8 sm:p-10"
+        >
+          <div>
+            <p className="font-body text-[11px] uppercase tracking-[0.28em] text-[#C9A15A]">
+              Schedule a Call
+            </p>
+            <h3 className="mt-3 font-display text-2xl leading-tight text-[#F6F1E7] sm:text-3xl">
+              Let's <span className="italic text-[#E9CC8C]">Talk</span>
+            </h3>
+            <p className="mt-3 max-w-xs font-body text-[13px] text-[#CFC6B5]">
+              Need prayer, guidance, or want to connect personally? Schedule a
+              call with Valerie's team.
+            </p>
             <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              href="#connect"
+              className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#C9A15A]/50 px-6 py-3 font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-[#F1E6C9] transition-colors hover:border-[#C9A15A] hover:bg-[#C9A15A]/10"
             >
-              Learning
-            </a>{" "}
-            center.
+              Schedule Now
+              <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+          <div className="relative hidden h-28 w-28 shrink-0 sm:block">
+            <div className="h-full w-full rounded-full border border-[#C9A15A]/30 bg-[radial-gradient(circle_at_40%_25%,#3a2c1c,transparent_60%),linear-gradient(160deg,#1c140c,#0a0806)]" />
+            <span className="absolute inset-0 animate-[spin_10s_linear_infinite] rounded-full border border-dashed border-[#C9A15A]/25" />
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Footer                                                              */
+/* ------------------------------------------------------------------ */
+
+function Footer() {
+  return (
+    <footer className="relative border-t border-white/10 bg-[#080604] px-6 pt-20 pb-8 lg:px-10">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C9A15A]/50 font-display italic text-sm text-[#E9CC8C]">
+              VR
+            </span>
+            <div className="leading-none">
+              <p className="font-display text-sm tracking-[0.15em] text-[#F6F1E7]">
+                VALERIE
+              </p>
+              <p className="font-display text-sm tracking-[0.15em] text-[#C9A15A]">
+                ROSAS
+              </p>
+            </div>
+          </div>
+          <p className="mt-4 font-body text-[11px] uppercase tracking-[0.14em] text-[#7c7362]">
+            Speaker · Author · Woman of Faith
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+
+        <div>
+          <p className="mb-4 font-body text-[11px] uppercase tracking-[0.2em] text-[#C9A15A]">
+            Quick Links
+          </p>
+          <ul className="space-y-2.5">
+            {["About", "Book", "Speaking", "Events", "Contact"].map((l) => (
+              <li key={l}>
+                <a
+                  href="#"
+                  className="font-body text-sm text-[#B8AF9C] transition-colors hover:text-[#E9CC8C]"
+                >
+                  {l}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <p className="mb-4 font-body text-[11px] uppercase tracking-[0.2em] text-[#C9A15A]">
+            The Mission
+          </p>
+          <p className="font-body text-sm leading-relaxed text-[#B8AF9C]">
+            To share the love of Jesus and help others become transformed,
+            healed, and set free.
+          </p>
+          <p className="mt-4 font-display italic text-sm text-[#C9A15A]">
+            "To God be the Glory."
+          </p>
+        </div>
+
+        <div className="flex items-start justify-start sm:justify-end">
+          <div className="relative h-28 w-20 overflow-hidden rounded-md border border-[#C9A15A]/25">
             <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+              src="/book-front.webp"
+              alt="From Hustler to Holy Book Cover"
+              fill
+              className="object-cover object-center"
             />
-            Deploy Now
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto mt-16 flex max-w-7xl flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-center sm:flex-row sm:text-left">
+        <p className="font-body text-[11px] text-[#6b6355]">
+          © {new Date().getFullYear()} Valerie Rosas Ministries. All Rights
+          Reserved.
+        </p>
+        <div className="flex gap-6">
+          <a href="#" className="font-body text-[11px] text-[#6b6355] hover:text-[#C9A15A]">
+            Privacy Policy
           </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
+          <a href="#" className="font-body text-[11px] text-[#6b6355] hover:text-[#C9A15A]">
+            Terms of Use
           </a>
         </div>
-      </main>
+      </div>
+    </footer>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Page                                                                */
+/* ------------------------------------------------------------------ */
+
+export default function Home() {
+  const { scrollYProgress } = useScroll();
+  const progressWidth = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+
+  return (
+    <div
+      className={`${display.variable} ${body.variable} relative min-h-screen font-[family-name:var(--font-body)] antialiased`}
+    >
+      {/* Scroll video background */}
+      <ScrollVideoBg />
+
+      {/* Global persistent ember particles */}
+      <Embers count={35} />
+
+      {/* global scroll progress beam */}
+      <motion.div
+        style={{ width: progressWidth }}
+        className="fixed left-0 top-0 z-[60] h-[2px] bg-gradient-to-r from-[#8A6A34] via-[#E9CC8C] to-[#C9A15A]"
+      />
+
+      <div className="relative z-20">
+        <NavBar />
+        <Hero />
+        <BookSection />
+        <StorySection />
+        <SpeakingSection />
+        <ConnectSection />
+        <CtaBand />
+        <Footer />
+      </div>
+
+      <style>{`
+        .font-display { font-family: var(--font-display), serif; }
+        .font-body { font-family: var(--font-body), sans-serif; }
+
+        .ray-beam {
+          background: conic-gradient(
+            from 200deg at 30% 30%,
+            transparent 0deg,
+            rgba(233, 204, 140, 0.16) 8deg,
+            transparent 20deg,
+            transparent 40deg,
+            rgba(201, 161, 90, 0.1) 50deg,
+            transparent 64deg,
+            transparent 360deg
+          );
+          filter: blur(2px);
+        }
+
+        .ember {
+          position: absolute;
+          bottom: -10%;
+          border-radius: 9999px;
+          background: radial-gradient(circle, #f1e6c9 0%, #c9a15a 60%, transparent 80%);
+          animation-name: ember-rise;
+          animation-timing-function: ease-in;
+          animation-iteration-count: infinite;
+        }
+
+        @keyframes ember-rise {
+          0% {
+            transform: translate(0, 0);
+            opacity: 0;
+          }
+          10% {
+            opacity: 1;
+          }
+          90% {
+            opacity: 0.4;
+          }
+          100% {
+            transform: translate(var(--drift), -115vh);
+            opacity: 0;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          * {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+          }
+        }
+
+        html {
+          scroll-behavior: smooth;
+        }
+      `}</style>
     </div>
   );
 }
