@@ -337,7 +337,7 @@ function Hero() {
       >
         <div className="ray-beam h-full w-full" />
       </motion.div>
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_75%_20%,rgba(201,161,90,0.14),transparent_55%)]" />
+      <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'radial-gradient(ellipse at 75% 20%, rgba(201, 161, 90, 0.14), transparent 55%)' }} />
 
       <motion.div
         style={{ opacity: contentOpacity }}
@@ -1915,6 +1915,116 @@ function Footer() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Page Preloader Component                                            */
+/* ------------------------------------------------------------------ */
+
+function MagicalPreloader({ onComplete }: { onComplete: () => void }) {
+  const [percent, setPercent] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setPercent((prev) => {
+        if (prev >= 100) {
+          clearInterval(interval);
+          setTimeout(onComplete, 400); // smooth exit
+          return 100;
+        }
+        // Organic random counter steps
+        const next = prev + Math.floor(Math.random() * 9) + 4;
+        return Math.min(next, 100);
+      });
+    }, 70);
+
+    return () => clearInterval(interval);
+  }, [onComplete]);
+
+  return (
+    <motion.div
+      initial={{ opacity: 1 }}
+      exit={{ opacity: 0, y: "-100%" }}
+      transition={{ duration: 0.8, ease: [0.76, 0, 0.24, 1] }}
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0A0806]"
+    >
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(201,161,90,0.08),transparent_50%)]" />
+      
+      {/* preloader sparks */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <span
+            key={i}
+            className="preloader-ember"
+            style={{
+              left: `${Math.random() * 100}%`,
+              width: `${2 + Math.random() * 2}px`,
+              height: `${2 + Math.random() * 2}px`,
+              animationDuration: `${3.5 + Math.random() * 3}s`,
+              animationDelay: `${-Math.random() * 3}s`,
+              opacity: 0.3 + Math.random() * 0.4,
+              "--preloader-drift": `${(Math.random() - 0.5) * 40}px`
+            } as React.CSSProperties}
+          />
+        ))}
+      </div>
+
+      <div className="relative flex flex-col items-center">
+        {/* logo glow geometry */}
+        <div className="relative flex h-24 w-24 items-center justify-center">
+          <span className="absolute inset-0 animate-[spin_8s_linear_infinite] rounded-full border border-dashed border-[#C9A15A]/25" />
+          <span className="absolute inset-2 animate-[pulse_2s_infinite] rounded-full border border-[#C9A15A]/10" />
+          <span className="font-display italic text-xl tracking-wider text-[#E9CC8C] drop-shadow-[0_0_12px_rgba(233,204,140,0.25)]">
+            VR
+          </span>
+        </div>
+
+        <p className="mt-8 font-display text-[9px] uppercase tracking-[0.4em] text-[#C9A15A] opacity-75">
+          Valerie Rosas Ministries
+        </p>
+
+        <p className="mt-3 font-body text-xs font-semibold tracking-widest text-[#E9CC8C]">
+          {percent}%
+        </p>
+
+        {/* loading bar */}
+        <div className="mt-4 h-[1px] w-40 overflow-hidden bg-white/5 rounded-full relative">
+          <motion.div
+            className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-[#C9A15A] to-[#E9CC8C]"
+            style={{ width: `${percent}%` }}
+            transition={{ ease: "easeInOut" }}
+          />
+        </div>
+      </div>
+      
+      <style>{`
+        .preloader-ember {
+          position: absolute;
+          bottom: -10%;
+          border-radius: 9999px;
+          background: radial-gradient(circle, #f1e6c9 0%, #c9a15a 60%, transparent 80%);
+          animation: preloader-rise infinite ease-in;
+        }
+
+        @keyframes preloader-rise {
+          0% {
+            transform: translate(0, 0);
+            opacity: 0;
+          }
+          10% {
+            opacity: 1;
+          }
+          90% {
+            opacity: 0.4;
+          }
+          100% {
+            transform: translate(var(--preloader-drift), -115vh);
+            opacity: 0;
+          }
+        }
+      `}</style>
+    </motion.div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Page                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -1922,16 +2032,36 @@ export default function Home() {
   const { scrollYProgress } = useScroll();
   const progressWidth = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
 
+  const [siteLoading, setSiteLoading] = useState(true);
   const [formTab, setFormTab] = useState<'booking' | 'message'>('booking');
   const [selectedTopic, setSelectedTopic] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [crisisModalOpen, setCrisisModalOpen] = useState(false);
 
+  // Disable body scroll when loading
+  useEffect(() => {
+    if (siteLoading) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "unset";
+    }
+    return () => {
+      document.body.style.overflow = "unset";
+    };
+  }, [siteLoading]);
+
   return (
-    <div
-      className={`${display.variable} ${body.variable} relative min-h-screen font-[family-name:var(--font-body)] antialiased`}
-    >
+    <>
+      <AnimatePresence mode="wait">
+        {siteLoading && (
+          <MagicalPreloader key="preloader" onComplete={() => setSiteLoading(false)} />
+        )}
+      </AnimatePresence>
+
+      <div
+        className={`${display.variable} ${body.variable} relative min-h-screen font-[family-name:var(--font-body)] antialiased`}
+      >
       {/* Scroll video background */}
       <ScrollVideoBg />
 
@@ -2079,7 +2209,7 @@ export default function Home() {
 
         .ray-beam {
           background: conic-gradient(
-            from 200deg at 30% 30%,
+            from 200deg at 100% 0%,
             transparent 0deg,
             rgba(233, 204, 140, 0.16) 8deg,
             transparent 20deg,
@@ -2132,5 +2262,6 @@ export default function Home() {
         }
       `}</style>
     </div>
+    </>
   );
 }
