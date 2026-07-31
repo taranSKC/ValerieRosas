@@ -19,7 +19,7 @@ export default function ScrollVideoBg() {
   const { scrollYProgress } = useScroll();
 
   // Map scroll progress to complete at 50% of the total scroll height and clamp
-  const frameIndexValue = useTransform(scrollYProgress, [0, 0.5], [1, TOTAL_FRAMES], {
+  const frameIndexValue = useTransform(scrollYProgress, [0, 0.4], [1, TOTAL_FRAMES], {
     clamp: true,
   });
 
