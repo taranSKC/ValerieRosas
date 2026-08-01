@@ -33,9 +33,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className="scroll-smooth overflow-x-hidden">
       <body
-        className={`${fraunces.variable} ${inter.variable} ${caveat.variable} bg-[#0A0806] font-body antialiased`}
+        className={`${fraunces.variable} ${inter.variable} ${caveat.variable} bg-[#0A0806] font-body antialiased overflow-x-hidden`}
       >
         {children}
       </body>
